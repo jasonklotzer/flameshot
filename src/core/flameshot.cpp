@@ -63,6 +63,9 @@ void raiseAboveMenuBar(QWidget* widget)
 #include "config/configresolver.h"
 #include "config/configwindow.h"
 #include "core/qguiappcurrentscreen.h"
+#ifdef ENABLE_RECORDING
+#include "recording/recordingsession.h"
+#endif
 #include "utils/abstractlogger.h"
 #include "utils/confighandler.h"
 #include "utils/screengrabber.h"
@@ -139,6 +142,13 @@ Flameshot* Flameshot::instance()
 
 CaptureWidget* Flameshot::gui(const CaptureRequest& req)
 {
+#ifdef ENABLE_RECORDING
+    // Taking a capture while recording ends the recording
+    if (RecordingSession::stopRunning()) {
+        emit recordingFinished();
+        return nullptr;
+    }
+#endif
     if (!resolveAnyConfigErrors()) {
         return nullptr;
     }

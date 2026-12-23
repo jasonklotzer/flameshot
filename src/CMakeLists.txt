@@ -112,6 +112,16 @@ add_subdirectory(core)
 add_subdirectory(utils)
 add_subdirectory(widgets)
 add_subdirectory(tools)
+if (UNIX AND NOT APPLE)
+    # The screen recorder gives the keyboard back to other windows with it
+    find_path(XCB_INCLUDE_DIR xcb/xcb.h)
+    find_library(XCB_LIBRARY xcb)
+    if (XCB_INCLUDE_DIR AND XCB_LIBRARY)
+        add_subdirectory(recording)
+    else ()
+        message(STATUS "xcb not found, building without screen recorder")
+    endif ()
+endif ()
 
 
 set(FLAMESHOT_TS_FILES

@@ -283,7 +283,10 @@ void TrayIcon::startGuiCapture()
 {
     auto* widget = Flameshot::instance()->gui();
 #if !defined(DISABLE_UPDATE_CHECKER)
-    FlameshotDaemon::instance()->showUpdateNotificationIfAvailable(widget);
+    // There is no widget if the capture could not be started
+    if (widget != nullptr) {
+        FlameshotDaemon::instance()->showUpdateNotificationIfAvailable(widget);
+    }
 #endif
 }
 

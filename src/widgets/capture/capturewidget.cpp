@@ -14,6 +14,9 @@
 #include "config/generalconf.h"
 #include "core/flameshot.h"
 #include "core/qguiappcurrentscreen.h"
+#ifdef ENABLE_RECORDING
+#include "recording/recordingsession.h"
+#endif
 #include "tools/copy/copytool.h"
 #include "utils/abstractlogger.h"
 #include "utils/screengrabber.h"
@@ -326,7 +329,7 @@ CaptureWidget::~CaptureWidget()
         geometry.setTopLeft(geometry.topLeft() + m_context.widgetOffset);
         Flameshot::instance()->exportCapture(
           pixmap(), geometry, m_context.request);
-    } else {
+    } else if (!m_recordingStarted) {
         emit Flameshot::instance()->captureFailed();
     }
 }
@@ -349,8 +352,15 @@ void CaptureWidget::initButtons()
 #endif
             buttonList->removeOne(CaptureTool::TYPE_OPEN_APP);
             buttonList->removeOne(CaptureTool::TYPE_PIN);
+            buttonList->removeOne(CaptureTool::TYPE_RECORD);
         }
     }
+#ifdef ENABLE_RECORDING
+    if (!RecordingSession::isSupported()) {
+        allButtonTypes.removeOne(CaptureTool::TYPE_RECORD);
+        visibleButtonTypes.removeOne(CaptureTool::TYPE_RECORD);
+    }
+#endif
     QVector<CaptureToolButton*> vectorButtons;
 
     // Add all buttons but hide those that were disabled in the Interface config
@@ -1513,10 +1523,41 @@ void CaptureWidget::handleToolSignal(CaptureTool::Request r)
             }
             break;
         }
+#ifdef ENABLE_RECORDING
+        case CaptureTool::REQ_START_RECORDING:
+            startRecording();
+            break;
+#endif
         default:
             break;
     }
 }
+
+#ifdef ENABLE_RECORDING
+void CaptureWidget::startRecording()
+{
+    RecordingRequest request;
+    request.screen =
+      m_selectedScreen ? m_selectedScreen : QGuiApplication::primaryScreen();
+    request.selection = m_selection->isVisible()
+                          ? m_selection->geometry().intersected(rect())
+                          : rect();
+    request.color = m_context.color;
+    for (const auto& tool : m_captureToolObjects.captureToolObjects()) {
+        if (tool->type() == CaptureTool::TYPE_PIXELATE) {
+            // There is no live version of it, but it may hide a secret
+            request.covers.append(tool->boundingRect());
+        } else if (tool->type() != CaptureTool::TYPE_INVERT) {
+            request.annotations.append(
+              Annotation(tool->copy(nullptr), &QObject::deleteLater));
+        }
+    }
+    if (RecordingSession::start(request)) {
+        m_recordingStarted = true;
+        close();
+    }
+}
+#endif
 
 /**
  * Was setDrawThickness

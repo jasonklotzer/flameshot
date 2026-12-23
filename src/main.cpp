@@ -15,6 +15,9 @@
 #include "core/capturerequest.h"
 #include "core/flameshot.h"
 #include "core/flameshotdaemon.h"
+#ifdef ENABLE_RECORDING
+#include "recording/recordingsession.h"
+#endif
 #include "utils/abstractlogger.h"
 #include "utils/confighandler.h"
 #include "utils/filenamehandler.h"
@@ -81,6 +84,11 @@ int requestCaptureAndWait(const CaptureRequest& req)
         }
 #endif
       });
+    QObject::connect(flameshot, &Flameshot::recordingFinished, qApp, []() {
+        if (FlameshotDaemon::instance() == nullptr) {
+            qApp->exit(E_OK);
+        }
+    });
     QObject::connect(flameshot, &Flameshot::captureFailed, qApp, []() {
         AbstractLogger::Target logTarget = static_cast<AbstractLogger::Target>(
           ConfigHandler().showAbortNotification()
@@ -482,6 +490,14 @@ int main(int argc, char* argv[])
         qApp->exec();
     } else if (parser.isSet(guiArgument)) { // GUI
         reinitializeAsQApplication(argc, argv, translator, qtTranslator);
+#ifdef ENABLE_RECORDING
+        // The same shortcut that opens the editor also ends a recording. Using
+        // the session bus before the application object is replaced would
+        // keep this process from ever receiving D-Bus messages.
+        if (RecordingSession::stopRunning()) {
+            return E_OK;
+        }
+#endif
 
         // Prevent multiple instances of 'flameshot gui' from running if not
         // configured to do so.
