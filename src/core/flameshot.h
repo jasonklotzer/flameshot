@@ -73,6 +73,7 @@ public:
 signals:
     void captureTaken(QPixmap p);
     void captureFailed();
+    void recordingFinished();
 
 public slots:
     void requestCapture(const CaptureRequest& request);

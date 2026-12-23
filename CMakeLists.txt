@@ -157,6 +157,12 @@ endif()
 
 add_subdirectory(src)
 
+option(BUILD_RECORDING_TESTS "Build the tests of the screen recorder" OFF)
+if (BUILD_RECORDING_TESTS)
+    enable_testing()
+    add_subdirectory(tests/recording)
+endif ()
+
 # CPack
 set(CPACK_PACKAGE_VENDOR "flameshot-org")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Powerful yet simple to use screenshot software.")

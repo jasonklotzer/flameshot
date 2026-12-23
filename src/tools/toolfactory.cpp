@@ -19,6 +19,9 @@
 #include "tools/pencil/penciltool.h"
 #include "tools/pin/pintool.h"
 #include "tools/pixelate/pixelatetool.h"
+#ifdef ENABLE_RECORDING
+#include "tools/record/recordtool.h"
+#endif
 #include "tools/rectangle/rectangletool.h"
 #include "tools/redo/redotool.h"
 #include "tools/save/savetool.h"
@@ -66,6 +69,9 @@ CaptureTool* ToolFactory::CreateTool(CaptureTool::Type t, QObject* parent)
         if_TYPE_return_TOOL(TYPE_SIZEDECREASE, SizeDecreaseTool);
         if_TYPE_return_TOOL(TYPE_INVERT, InvertTool);
         if_TYPE_return_TOOL(TYPE_ACCEPT, AcceptTool);
+#ifdef ENABLE_RECORDING
+        if_TYPE_return_TOOL(TYPE_RECORD, RecordTool);
+#endif
         default:
             return nullptr;
     }

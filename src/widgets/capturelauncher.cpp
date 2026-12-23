@@ -200,6 +200,10 @@ void CaptureLauncher::connectCaptureSlots() const
             &Flameshot::captureFailed,
             this,
             &CaptureLauncher::onCaptureFailed);
+    connect(Flameshot::instance(),
+            &Flameshot::recordingFinished,
+            this,
+            &CaptureLauncher::onCaptureFailed);
 }
 
 void CaptureLauncher::disconnectCaptureSlots() const
@@ -215,6 +219,10 @@ void CaptureLauncher::disconnectCaptureSlots() const
                &CaptureLauncher::onCaptureTaken);
     disconnect(Flameshot::instance(),
                &Flameshot::captureFailed,
+               this,
+               &CaptureLauncher::onCaptureFailed);
+    disconnect(Flameshot::instance(),
+               &Flameshot::recordingFinished,
                this,
                &CaptureLauncher::onCaptureFailed);
 }
