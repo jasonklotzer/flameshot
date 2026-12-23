@@ -98,6 +98,7 @@
 - In-app screenshot editing.
 - DBus interface.
 - Upload to Imgur.
+- Video recording with live annotations (GNOME on X11).
 
 ## Usage
 
@@ -172,6 +173,10 @@ Please [refer to this document](docs/UsageHyprlandSwayWlroots.md) for detailed i
 
 On minimal X11 window managers (i3, dwm, xmonad, bspwm, ...), capturing may fail because no portal backend implements the Screenshot interface (errors such as *"Could not locate the org.freedesktop.portal.Desktop service"* or *"Screenshot portal timed out"*). Please [refer to this document](docs/UsageX11MinimalWM.md) for the fix (enabling the legacy X11 capture).
 
+### Recording a video
+
+On GNOME with X11, Flameshot can record a video of the selection while you draw on it. Please [refer to this document](docs/recording.md) for details.
+
 ### CLI configuration
 
 You can use the graphical menu to configure Flameshot, but alternatively you can use your terminal or scripts to do so.
@@ -221,6 +226,7 @@ These shortcuts are available in GUI mode:
 | <kbd>M</kbd>                                          | Set the Marker as paint tool |
 | <kbd>T</kbd>                                          | Add text to your capture |
 | <kbd>B</kbd>                                          | Set Pixelate as the paint tool |
+| <kbd>V</kbd>                                          | Record a video of the selection (GNOME on X11) |
 | <kbd>←</kbd>, <kbd>↓</kbd>, <kbd>↑</kbd>, <kbd>→</kbd>                    | Move selection 1px                                             |
 | <kbd>Shift</kbd> + <kbd>←</kbd>, <kbd>↓</kbd>, <kbd>↑</kbd>, <kbd>→</kbd> | Resize selection 1px                                           |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>←</kbd>, <kbd>↓</kbd>, <kbd>↑</kbd>, <kbd>→</kbd> | Symmetrically resize selection 2px                                           |
@@ -448,12 +454,13 @@ Also you can open and build/debug the project in a C++ IDE. For example, in Qt C
 - OpenSSL
 - CA Certificates
 - Qt Image Formats - for additional export image formats (e.g. tiff, webp, and more)
+- libxcb (compile-time) - for video recording on Linux
 
 #### Debian
 
 ```shell
 # Compile-time
-apt install g++ cmake build-essential qt6-base-dev qt6-tools-dev-tools qt6-svg-dev qt6-tools-dev
+apt install g++ cmake build-essential qt6-base-dev qt6-tools-dev-tools qt6-svg-dev qt6-tools-dev libxcb1-dev
 
 # Run-time
 apt install libkf6guiaddons-dev libqt6dbus6 libqt6network6 libqt6core6 libqt6widgets6 libqt6gui6 libqt6svg6 qt6-qpa-plugins
