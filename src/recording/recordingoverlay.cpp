@@ -31,6 +31,44 @@ xcb_window_t focusedWindow(xcb_connection_t* connection)
       &free);
     return reply ? reply->focus : XCB_NONE;
 }
+
+// GNOME Shell remembers what is below the pointer. If it looked just before the
+// overlay let the input through, it keeps dropping the clicks on its top bar,
+// with the menu of the tray icon, as clicks on the overlay. A window that
+// appears and disappears outside of the screen makes it look again.
+void refreshShellPointer()
+{
+    auto* connection = xcbConnection();
+    if (connection == nullptr) {
+        return;
+    }
+    const auto window = xcb_generate_id(connection);
+    const auto* screen =
+      xcb_setup_roots_iterator(xcb_get_setup(connection)).data;
+    const quint32 overrideRedirect = 1;
+    xcb_create_window(connection,
+                      XCB_COPY_FROM_PARENT,
+                      window,
+                      screen->root,
+                      -10,
+                      -10,
+                      1,
+                      1,
+                      0,
+                      XCB_WINDOW_CLASS_INPUT_OUTPUT,
+                      XCB_COPY_FROM_PARENT,
+                      XCB_CW_OVERRIDE_REDIRECT,
+                      &overrideRedirect);
+    xcb_map_window(connection, window);
+    xcb_flush(connection);
+    // Long enough for GNOME Shell to draw a frame with the new input region
+    QTimer::singleShot(200, qApp, [window]() {
+        if (auto* connection = xcbConnection()) {
+            xcb_destroy_window(connection, window);
+            xcb_flush(connection);
+        }
+    });
+}
 }
 
 RecordingOverlay::RecordingOverlay(const QRect& geometry,
@@ -145,6 +183,7 @@ void RecordingOverlay::setInputEnabled(bool enabled)
     } else {
         unsetCursor();
         giveKeyboardBack();
+        refreshShellPointer();
     }
 }
 
