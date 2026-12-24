@@ -13,13 +13,19 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 # package maintainers to append LDFLAGS
 export DEB_LDFLAGS_MAINT_APPEND = -Wl,--as-needed
 
+include /usr/share/dpkg/pkg-info.mk
+comma := ,
+
 %:
 	dh $@ 
 
 override_dh_auto_configure:
 	# The existence of an empty .git directory triggers syncqt.
 	mkdir .git || true
+	# The About window and --version show this next to the version of the
+	# program. Set GIT_HASH to add the commit when building without git.
 	# This is required to use Cmake FetchContent
+	GIT_HASH="$(DEB_VERSION)$(if $(GIT_HASH),$(comma) $(GIT_HASH))" \
 	dh_auto_configure -- \
 		-DFETCHCONTENT_FULLY_DISCONNECTED=OFF
 
