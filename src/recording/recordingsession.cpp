@@ -17,13 +17,13 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QMenu>
 #include <QPainter>
 #include <QScopedPointer>
 #include <QScreen>
-#include <QStandardPaths>
 #include <QSystemTrayIcon>
 
 namespace {
@@ -64,13 +64,8 @@ protected:
     }
 };
 
-QString outputPath()
+QString outputPath(const QString& directory)
 {
-    QString directory = ConfigHandler().savePath();
-    if (!QFileInfo(directory).isDir()) {
-        directory =
-          QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-    }
     // Picks a name that does not exist yet. GNOME Shell adds the extension.
     QString path = FileNameHandler().properScreenshotPath(directory, EXTENSION);
     path.chop(EXTENSION.size() + 1);
@@ -230,17 +225,16 @@ void RecordingSession::initTrayIcon()
 void RecordingSession::startRecorder()
 {
     m_state = State::Starting;
-    const QString path = outputPath();
-    const QFileInfo directory(QFileInfo(path).path());
-    if (directory.exists() && !directory.isWritable()) {
-        onFailed(tr("%1 is not writable").arg(directory.filePath()));
+    const QString directory = ConfigHandler().videoSavePath();
+    if (!QDir().mkpath(directory) || !QFileInfo(directory).isWritable()) {
+        onFailed(tr("%1 is not writable").arg(directory));
         return;
     }
     m_client->start(
       RecordingGeometry::toPhysical(m_request.screen->geometry().topLeft(),
                                     m_request.screen->devicePixelRatio(),
                                     m_request.selection),
-      path);
+      outputPath(directory));
 }
 
 void RecordingSession::onStarted(const QString& path)

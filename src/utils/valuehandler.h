@@ -169,6 +169,15 @@ class ExistingDir : public ValueHandler
     QString expected() override;
 };
 
+/// Folder for videos. It may be missing, the recorder creates it.
+class VideoDir : public ValueHandler
+{
+    bool check(const QVariant& val) override;
+    QVariant process(const QVariant& val) override;
+    QVariant fallback() override;
+    QString expected() override;
+};
+
 class FilenamePattern : public ValueHandler
 {
     bool check(const QVariant&) override;

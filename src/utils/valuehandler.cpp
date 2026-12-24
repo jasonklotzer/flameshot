@@ -5,6 +5,7 @@
 #include "widgets/colorpickerwidget.h"
 
 #include <QColor>
+#include <QDir>
 #include <QFileInfo>
 #include <QImageWriter>
 #include <QKeySequence>
@@ -275,6 +276,31 @@ QVariant ExistingDir::fallback()
 QString ExistingDir::expected()
 {
     return QStringLiteral("existing directory");
+}
+
+// VIDEO DIR
+
+bool VideoDir::check(const QVariant& val)
+{
+    const QString path = val.toString();
+    return path.isEmpty() || QDir::isAbsolutePath(path);
+}
+
+QVariant VideoDir::process(const QVariant& val)
+{
+    return val.toString().isEmpty() ? fallback() : val;
+}
+
+QVariant VideoDir::fallback()
+{
+    // The folder that GNOME uses for its own screen recordings
+    return QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) +
+           QStringLiteral("/Screencasts");
+}
+
+QString VideoDir::expected()
+{
+    return QStringLiteral("absolute path of a directory");
 }
 
 // FILENAME PATTERN

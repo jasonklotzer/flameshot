@@ -9,7 +9,7 @@ GNOME Shell does the recording, so this needs a GNOME session on X11. The button
 1. Open the capture mode (`flameshot gui`) and select an area.
 2. Click **Record Video** or press <kbd>V</kbd>. If the button is missing, turn it on in **Configuration → Interface**. The key works either way.
 3. A red border marks the recorded area. The border and the toolbar next to it are not in the video, the mouse pointer is.
-4. Click **Stop and save**, or run `flameshot gui` again, for example with your usual screenshot shortcut. The MP4 file is saved in the save path of the settings, and a notification shows its name.
+4. Click **Stop and save**, or run `flameshot gui` again, for example with your usual screenshot shortcut. The MP4 file is saved in `~/Videos/Screencasts`, and a notification shows its name. You can choose another folder in **Configuration → General → Video Save Path**.
 
 ## Drawing
 

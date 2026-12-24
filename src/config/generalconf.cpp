@@ -50,6 +50,9 @@ GeneralConf::GeneralConf(QWidget* parent)
     initUseJpgForClipboard();
     initCopyOnDoubleClick();
     initSaveAfterCopy();
+#ifdef ENABLE_RECORDING
+    initVideoSavePath();
+#endif
     initCopyPathAfterSave();
     initAntialiasingPinZoom();
     initUndoLimit();
@@ -126,6 +129,9 @@ void GeneralConf::_updateComponents(bool allowEmptySavePath)
     if (allowEmptySavePath || !config.savePath().isEmpty()) {
         m_savePath->setText(config.savePath());
     }
+#ifdef ENABLE_RECORDING
+    m_videoSavePath->setText(config.videoSavePath());
+#endif
 
     m_showTray->setChecked(!config.disabledTrayIcon());
 
@@ -578,6 +584,32 @@ void GeneralConf::initSaveAfterCopy()
     extensionLayout->addWidget(m_setSaveAsFileExtension);
     vboxLayout->addLayout(extensionLayout);
 }
+
+#ifdef ENABLE_RECORDING
+void GeneralConf::initVideoSavePath()
+{
+    auto* box = new QGroupBox(tr("Video Save Path"));
+    box->setFlat(true);
+    m_layout->addWidget(box);
+
+    auto* pathLayout = new QHBoxLayout(box);
+
+    m_videoSavePath = new QLineEdit(ConfigHandler().videoSavePath(), this);
+    m_videoSavePath->setDisabled(true);
+    m_videoSavePath->setStyleSheet(m_savePath->styleSheet());
+    pathLayout->addWidget(m_videoSavePath);
+
+    auto* changeButton = new QPushButton(tr("Change..."), this);
+    pathLayout->addWidget(changeButton);
+    connect(changeButton, &QPushButton::clicked, this, [this]() {
+        const QString path = chooseFolder(ConfigHandler().videoSavePath());
+        if (!path.isEmpty()) {
+            m_videoSavePath->setText(path);
+            ConfigHandler().setVideoSavePath(path);
+        }
+    });
+}
+#endif
 
 void GeneralConf::historyConfirmationToDelete(bool checked)
 {
