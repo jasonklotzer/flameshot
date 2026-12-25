@@ -163,6 +163,12 @@ if (BUILD_RECORDING_TESTS)
     add_subdirectory(tests/recording)
 endif ()
 
+option(BUILD_HISTORY_TESTS "Build the tests of the capture history" OFF)
+if (BUILD_HISTORY_TESTS)
+    enable_testing()
+    add_subdirectory(tests/history)
+endif ()
+
 # CPack
 set(CPACK_PACKAGE_VENDOR "flameshot-org")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Powerful yet simple to use screenshot software.")
