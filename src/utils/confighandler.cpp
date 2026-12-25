@@ -219,6 +219,7 @@ static QMap<QString, QSharedPointer<KeySequence>> recognizedShortcuts = {
     SHORTCUT("TYPE_SIZEINCREASE"        ,                           ),
     SHORTCUT("TYPE_SIZEDECREASE"        ,                           ),
     SHORTCUT("TYPE_CIRCLECOUNT"         ,                           ),
+    SHORTCUT("CAPTURE_HISTORY"          ,                           ),
     SHORTCUT("TYPE_CLOSE_ACTIVE_PIN_WINDOW"      ,   "Ctrl+Q"                ),
 };
 // clang-format on
@@ -243,13 +244,16 @@ ConfigHandler::ConfigHandler()
         ensureFileWatched();
         QObject::connect(m_configWatcher.data(),
                          &QFileSystemWatcher::fileChanged,
-                         this,
-                         [this](const QString& fileName) {
-                             emit getInstance() -> fileChanged();
-
+                         // Not this object, the first one is often temporary
+                         m_configWatcher.data(),
+                         [](const QString& fileName) {
+                             // Watch it again first, to not miss a change that
+                             // happens in the meantime
                              if (QFile(fileName).exists()) {
                                  m_configWatcher->addPath(fileName);
                              }
+                             emit getInstance() -> fileChanged();
+
                              if (m_skipNextErrorCheck) {
                                  m_skipNextErrorCheck = false;
                                  return;

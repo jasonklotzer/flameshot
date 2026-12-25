@@ -18,6 +18,7 @@ class QDBusMessage;
 class QDBusConnection;
 class TrayIcon;
 class CaptureWidget;
+class GlobalHotkey;
 class HistoryWindow;
 
 #if !defined(DISABLE_UPDATE_CHECKER)
@@ -81,6 +82,7 @@ private:
                                const QString& notification);
 
     void openHistoryWindow();
+    void updateHistoryHotkey();
     void hostClipboard(const std::function<void()>& setClipboard);
 
     void initTrayIcon();
@@ -97,6 +99,8 @@ private:
     bool m_clipboardSignalBlocked;
     QList<QWidget*> m_widgets;
     QPointer<HistoryWindow> m_historyWindow;
+    GlobalHotkey* m_historyHotkey;
+    QString m_historyShortcut;
     TrayIcon* m_trayIcon;
 
 #if !defined(DISABLE_UPDATE_CHECKER)

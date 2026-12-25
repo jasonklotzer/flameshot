@@ -1,5 +1,6 @@
 #include "flameshotdaemon.h"
 #include "core/flameshot.h"
+#include "core/globalhotkey.h"
 #include "core/qguiappcurrentscreen.h"
 #include "history/capturehistory.h"
 #include "history/historywindow.h"
@@ -150,6 +151,7 @@ FlameshotDaemon::FlameshotDaemon()
   , m_hostingClipboard(false)
   , m_clipboardSignalBlocked(false)
   , m_trayIcon(nullptr)
+  , m_historyHotkey(new GlobalHotkey(this))
 #if !defined(DISABLE_UPDATE_CHECKER)
   , m_appLatestVersion(QStringLiteral(APP_VERSION).replace("v", ""))
   , m_showManualCheckAppUpdateStatus(false)
@@ -174,7 +176,12 @@ FlameshotDaemon::FlameshotDaemon()
                 ConfigHandler config;
                 enableTrayIcon(!config.disabledTrayIcon());
                 m_persist = !config.autoCloseIdleDaemon();
+                updateHistoryHotkey();
             });
+    connect(m_historyHotkey,
+            &GlobalHotkey::activated,
+            this,
+            &FlameshotDaemon::openHistoryWindow);
 
 #if !defined(DISABLE_UPDATE_CHECKER)
     if (ConfigHandler().checkForUpdates()) {
@@ -189,6 +196,7 @@ void FlameshotDaemon::start()
         m_instance = new FlameshotDaemon();
         // Tray icon needs FlameshotDaemon::instance() to be non-null
         m_instance->initTrayIcon();
+        m_instance->updateHistoryHotkey();
         qApp->setQuitOnLastWindowClosed(false);
     }
 }
@@ -462,6 +470,20 @@ void FlameshotDaemon::hostClipboard(const std::function<void()>& setClipboard)
     m_clipboardSignalBlocked = true;
     setClipboard();
     clipboard->blockSignals(false);
+}
+
+void FlameshotDaemon::updateHistoryHotkey()
+{
+    const QString shortcut = ConfigHandler().shortcut("CAPTURE_HISTORY");
+    if (shortcut == m_historyShortcut || !GlobalHotkey::isSupported()) {
+        return;
+    }
+    m_historyShortcut = shortcut;
+    if (!m_historyHotkey->setShortcut(QKeySequence(shortcut))) {
+        AbstractLogger::error()
+          << tr("The shortcut %1 for the capture history is already in use")
+               .arg(shortcut);
+    }
 }
 
 void FlameshotDaemon::openHistoryWindow()
