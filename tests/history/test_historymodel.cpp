@@ -31,6 +31,13 @@ private:
         history().add(record);
         return record;
     }
+    static void load(HistoryModel& model)
+    {
+        QSignalSpy reloaded(&model, &HistoryModel::reloaded);
+        model.reload();
+        QVERIFY(reloaded.wait(10000));
+        QVERIFY(reloaded[0][0].toBool());
+    }
     static QStringList names(const QAbstractItemModel& model)
     {
         QStringList result;
@@ -51,12 +58,39 @@ private slots:
         add("new.png", now);
         QFile::remove(add("gone.png", now).path);
         HistoryModel model(history());
-        model.reload();
+        load(model);
         QCOMPARE(names(model), QStringList({ "new.png", "old.png" }));
 
         add("newer.png", now.addSecs(1));
-        model.reload();
+        load(model);
         QCOMPARE(names(model).value(0), QString("newer.png"));
+    }
+
+    void keepsCapturesIfReadingFails()
+    {
+        add("a.png", QDateTime::currentDateTime());
+        HistoryModel model(history());
+        load(model);
+        QVERIFY(QDir(m_dir->filePath("log")).removeRecursively());
+        QFile notAFolder(m_dir->filePath("log"));
+        QVERIFY(notAFolder.open(QIODevice::WriteOnly));
+        QSignalSpy reloaded(&model, &HistoryModel::reloaded);
+        model.reload();
+        QVERIFY(reloaded.wait(10000));
+        QVERIFY(!reloaded[0][0].toBool());
+        QCOMPARE(names(model), QStringList({ "a.png" }));
+    }
+
+    void mayBeDeletedWhileLoading()
+    {
+        add("a.png", QDateTime::currentDateTime());
+        {
+            HistoryModel model(history());
+            load(model);
+            model.index(0).data(Qt::DecorationRole);
+            model.reload();
+        }
+        QTest::qWait(200);
     }
 
     void queryAndTypeCombine()
@@ -66,7 +100,7 @@ private slots:
         add("b.mp4", now.addSecs(-1), "Invoice");
         add("c.mp4", now.addSecs(-2), "Terminal");
         HistoryModel model(history());
-        model.reload();
+        load(model);
         HistoryFilter filter(&model);
         QCOMPARE(filter.rowCount(), 3);
         filter.setQuery("invoice");
@@ -92,7 +126,7 @@ private slots:
         history().add(record);
         record = add("old.png", QDateTime(QDate(2020, 1, 2), QTime(3, 4)));
         HistoryModel model(history());
-        model.reload();
+        load(model);
         const auto video = model.index(0);
         QCOMPARE(video.data(HistoryModel::SourceRole).toString(),
                  QString("Firefox: two lines"));
@@ -116,7 +150,7 @@ private slots:
     {
         add("a.png", QDateTime::currentDateTime());
         HistoryModel model(history());
-        model.reload();
+        load(model);
         const auto index = model.index(0);
         QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
         QVERIFY(index.data(Qt::DecorationRole).value<QImage>().isNull());
@@ -139,7 +173,7 @@ private slots:
         image.fill(Qt::blue);
         QVERIFY(image.save(poster));
         HistoryModel model(history());
-        model.reload();
+        load(model);
         QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
         model.index(0).data(Qt::DecorationRole);
         QVERIFY(changed.wait(5000));
@@ -153,7 +187,7 @@ private slots:
         const auto record = add("a.png", QDateTime::currentDateTime());
         QVERIFY(QFile(record.path).resize(20));
         HistoryModel model(history());
-        model.reload();
+        load(model);
         QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
         model.index(0).data(Qt::DecorationRole);
         QVERIFY(changed.wait(5000));
@@ -181,7 +215,7 @@ private slots:
         file.write(log);
         file.close();
         HistoryModel model(history());
-        model.reload();
+        load(model);
         HistoryFilter filter(&model);
         QCOMPARE(filter.rowCount(), 10000);
         QElapsedTimer timer;

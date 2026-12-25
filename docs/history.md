@@ -22,7 +22,7 @@ Use the arrow keys to select a capture and press <kbd>Enter</kbd> to open it. A 
 
 ## Setting a shortcut
 
-On X11, macOS and Windows, set **Capture history (global)** in **Configuration → Shortcuts**. It works while Flameshot runs in the background.
+On X11, macOS and Windows, set **Capture history (global)** in **Configuration → Shortcuts**. It works while Flameshot runs in the background. It needs <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd>, or a key like <kbd>F9</kbd> or <kbd>Print</kbd>, because it is taken from all other applications.
 
 Wayland does not let applications listen for shortcuts. Add a shortcut that runs `flameshot history` to the settings of your desktop instead.
 

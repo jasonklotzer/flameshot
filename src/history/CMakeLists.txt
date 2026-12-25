@@ -1,6 +1,7 @@
 target_sources(
   flameshot
-  PRIVATE capturehistory.h
+  PRIVATE backgroundpool.h
+          capturehistory.h
           capturehistory.cpp
           standardhistory.cpp
           capturesource.h

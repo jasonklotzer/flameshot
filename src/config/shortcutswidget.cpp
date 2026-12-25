@@ -152,7 +152,16 @@ void ShortcutsWidget::onShortcutCellClicked(int row, int col)
                 shortcutValue = QKeySequence("");
             }
 #endif
-            if (m_config.setShortcut(shortcutName, shortcutValue.toString())) {
+            if (shortcutName == "CAPTURE_HISTORY" && !shortcutValue.isEmpty() &&
+                shortcutValue != QKeySequence(Qt::Key_Escape) &&
+                !GlobalHotkey::isAllowed(shortcutValue)) {
+                QMessageBox::warning(
+                  this,
+                  tr("Set Shortcut"),
+                  tr("This shortcut works in all applications, so it needs "
+                     "Ctrl, Alt or Meta, or a key like F9 or Print."));
+            } else if (m_config.setShortcut(shortcutName,
+                                            shortcutValue.toString())) {
                 populateInfoTable();
             }
         }

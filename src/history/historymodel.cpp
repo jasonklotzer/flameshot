@@ -3,8 +3,11 @@
 
 #include "historymodel.h"
 
+#include "history/backgroundpool.h"
+
 #include <QFileInfo>
 #include <QLocale>
+#include <QPointer>
 
 namespace {
 constexpr int CACHED_THUMBNAILS = 300;
@@ -38,25 +41,59 @@ HistoryModel::HistoryModel(const CaptureHistory& history, QObject* parent)
 
 void HistoryModel::reload()
 {
-    beginResetModel();
-    QHash<QString, QDateTime> times;
-    for (const auto& entry : std::as_const(m_entries)) {
-        times.insert(entry.record.path, entry.record.when);
+    static auto* pool = createBackgroundPool(1);
+    if (m_loading) {
+        m_reloadAgain = true;
+        return;
     }
-    m_entries.clear();
-    for (const auto& record : m_history.records()) {
-        const QFileInfo info(record.path);
-        if (!info.isFile()) {
-            continue;
+    m_loading = true;
+    pool->start([model = QPointer(this), history = m_history]() {
+        bool okay = false;
+        QList<Entry> entries;
+        for (const auto& record : history.records(&okay)) {
+            const QFileInfo info(record.path);
+            if (info.isFile()) {
+                entries.append({ record, info.size() });
+            }
         }
-        if (times.value(record.path) != record.when) {
-            // The file was replaced
-            m_thumbnails.remove(record.path);
-            m_sizes.remove(record.path);
-        }
-        m_entries.append({ record, info.size() });
+        // The model may only be used in its own thread
+        QMetaObject::invokeMethod(
+          qApp,
+          [model, entries, okay]() {
+              if (model) {
+                  model->apply(entries, okay);
+              }
+          },
+          Qt::QueuedConnection);
+    });
+}
+
+void HistoryModel::apply(const QList<Entry>& entries, bool okay)
+{
+    m_loading = false;
+    if (m_reloadAgain) {
+        m_reloadAgain = false;
+        reload();
     }
-    endResetModel();
+    if (okay) {
+        emit aboutToReload();
+        beginResetModel();
+        QHash<QString, QDateTime> times;
+        for (const auto& entry : std::as_const(m_entries)) {
+            times.insert(entry.record.path, entry.record.when);
+        }
+        m_entries = entries;
+        for (const auto& entry : entries) {
+            const QString& path = entry.record.path;
+            if (times.value(path) != entry.record.when) {
+                // The file was replaced
+                m_thumbnails.remove(path);
+                m_sizes.remove(path);
+            }
+        }
+        endResetModel();
+    }
+    emit reloaded(okay);
 }
 
 const CaptureRecord& HistoryModel::record(int row) const

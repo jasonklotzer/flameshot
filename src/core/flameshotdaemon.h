@@ -34,7 +34,8 @@ public:
     static void start();
     static FlameshotDaemon* instance();
     static void createPin(const QPixmap& capture, QRect geometry);
-    static void copyToClipboard(const QPixmap& capture);
+    static void copyToClipboard(const QPixmap& capture,
+                                const CaptureSource& source = {});
     static void copyToClipboard(const QString& text,
                                 const QString& notification = "");
     // Copy an image, or the file itself if it is a video

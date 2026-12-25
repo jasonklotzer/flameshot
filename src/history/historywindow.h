@@ -31,7 +31,8 @@ protected:
 
 private:
     QMenu* createMenu();
-    void reload();
+    void rememberSelection();
+    void onReloaded(bool okay);
     void updateState();
     void selectRow(int row);
     QString currentPath() const;
@@ -54,4 +55,8 @@ private:
     QList<QAction*> m_captureActions; // need a selected capture
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;
+    bool m_loaded = false;
+    QString m_selectedPath; // while the captures are read again
+    int m_selectedRow = 0;
+    int m_scroll = 0;
 };

@@ -7,7 +7,6 @@
 #include <QObject>
 #include <QSet>
 #include <QSize>
-#include <QThreadPool>
 
 // Reads small versions of images in the background
 class ThumbnailLoader : public QObject
@@ -15,7 +14,6 @@ class ThumbnailLoader : public QObject
     Q_OBJECT
 public:
     explicit ThumbnailLoader(QObject* parent = nullptr);
-    ~ThumbnailLoader() override;
 
     // The latest request is handled first. A video uses the poster, or the
     // thumbnail that the desktop made of it.
@@ -29,7 +27,6 @@ signals:
                 const QSize& size);
 
 private:
-    QThreadPool m_pool;
     QSet<QString> m_pending;
     int m_priority = 0;
 };

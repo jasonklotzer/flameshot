@@ -8,6 +8,7 @@
 #elif defined(ENABLE_RECORDING) // xcb is available
 #include "utils/desktopinfo.h"
 
+#include <QDebug>
 #include <QGuiApplication>
 #include <QHash>
 #include <QTimer>
@@ -136,11 +137,26 @@ bool GlobalHotkey::isSupported()
 #endif
 }
 
+bool GlobalHotkey::isAllowed(const QKeySequence& shortcut)
+{
+    const auto key = shortcut[0].key();
+    const bool rarelyNeeded = (key >= Qt::Key_F1 && key <= Qt::Key_F35) ||
+                              key == Qt::Key_Print || key == Qt::Key_SysReq ||
+                              key == Qt::Key_Pause ||
+                              key == Qt::Key_ScrollLock || key == Qt::Key_Menu;
+    return rarelyNeeded ||
+           (shortcut[0].keyboardModifiers() &
+            (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
+}
+
 bool GlobalHotkey::setShortcut(const QKeySequence& shortcut)
 {
     release();
     if (shortcut.isEmpty()) {
         return true;
+    }
+    if (!isAllowed(shortcut)) {
+        return false;
     }
 #if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     m_hotkey = new QHotkey(shortcut, true, this);
@@ -227,7 +243,10 @@ void GlobalHotkey::onKeyboardChanged()
     const auto keycode = toKeycode(connection, toKeysym(m_shortcut[0].key()));
     // Keep the old key if the new layout does not have the symbol
     if (keycode != 0 && keycode != m_keycode) {
-        setShortcut(QKeySequence(m_shortcut));
+        if (!setShortcut(QKeySequence(m_shortcut))) {
+            qWarning() << "Unable to use the shortcut" << m_shortcut
+                       << "with the new keyboard layout";
+        }
     }
 #endif
 }

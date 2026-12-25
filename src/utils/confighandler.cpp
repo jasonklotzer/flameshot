@@ -252,19 +252,21 @@ ConfigHandler::ConfigHandler()
                              if (QFile(fileName).exists()) {
                                  m_configWatcher->addPath(fileName);
                              }
-                             emit getInstance() -> fileChanged();
-
                              if (m_skipNextErrorCheck) {
                                  m_skipNextErrorCheck = false;
-                                 return;
+                             } else {
+                                 ConfigHandler().checkAndHandleError();
+                                 if (!QFile(fileName).exists()) {
+                                     // File watcher stops watching a deleted
+                                     // file. Next time the config is accessed,
+                                     // force it to check for errors (and watch
+                                     // again).
+                                     m_errorCheckPending = true;
+                                 }
                              }
-                             ConfigHandler().checkAndHandleError();
-                             if (!QFile(fileName).exists()) {
-                                 // File watcher stops watching a deleted file.
-                                 // Next time the config is accessed, force it
-                                 // to check for errors (and watch again).
-                                 m_errorCheckPending = true;
-                             }
+                             // After the check, because all options have their
+                             // fallback value while there is an error
+                             emit getInstance() -> fileChanged();
                          });
     }
     firstInitialization = false;

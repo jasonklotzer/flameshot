@@ -226,9 +226,9 @@ void FlameshotDaemon::createPin(const QPixmap& capture, QRect geometry)
 #endif
 }
 
-void FlameshotDaemon::copyToClipboard(const QPixmap& capture)
+void FlameshotDaemon::copyToClipboard(const QPixmap& capture,
+                                      const CaptureSource& source)
 {
-    const CaptureSource source = CaptureSources::current();
     if (instance()) {
         instance()->attachScreenshotToClipboard(capture, source);
         return;
@@ -474,14 +474,18 @@ void FlameshotDaemon::hostClipboard(const std::function<void()>& setClipboard)
 
 void FlameshotDaemon::updateHistoryHotkey()
 {
-    const QString shortcut = ConfigHandler().shortcut("CAPTURE_HISTORY");
-    if (shortcut == m_historyShortcut || !GlobalHotkey::isSupported()) {
+    ConfigHandler config;
+    const QString shortcut = config.shortcut("CAPTURE_HISTORY");
+    // All shortcuts are empty while the configuration has an error
+    if (config.hasError() || shortcut == m_historyShortcut ||
+        !GlobalHotkey::isSupported()) {
         return;
     }
     m_historyShortcut = shortcut;
     if (!m_historyHotkey->setShortcut(QKeySequence(shortcut))) {
         AbstractLogger::error()
-          << tr("The shortcut %1 for the capture history is already in use")
+          << tr("The shortcut %1 for the capture history is not available. "
+                "Another application may use it.")
                .arg(shortcut);
     }
 }

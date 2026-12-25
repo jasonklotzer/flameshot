@@ -527,7 +527,7 @@ void Flameshot::exportCapture(const QPixmap& capture,
     }
 
     if (tasks & CR::COPY) {
-        FlameshotDaemon::copyToClipboard(capture);
+        FlameshotDaemon::copyToClipboard(capture, CaptureSources::current());
     }
 
     if (tasks & CR::PIN) {

@@ -36,7 +36,7 @@ public:
 
     bool add(const CaptureRecord& record);
     // Newest first. The files may not exist anymore.
-    QList<CaptureRecord> records() const;
+    QList<CaptureRecord> records(bool* okay = nullptr) const;
     // Neither of these touches the captures themselves
     bool remove(const QStringList& paths);
     bool clear();
@@ -46,7 +46,10 @@ public:
     QString posterPath(const QString& path) const;
 
 private:
-    bool ensureLog() const;
+    // The records to start with if there is no log yet. This may take long, so
+    // it must not be called with the lock.
+    QList<CaptureRecord> initialRecords() const;
+    bool ensureLog(const QList<CaptureRecord>& initial) const;
     QList<CaptureRecord> read() const;
     bool write(const QList<CaptureRecord>& records) const;
 

@@ -142,8 +142,9 @@ QString CaptureHistory::posterPath(const QString& path) const
 
 bool CaptureHistory::add(const CaptureRecord& record)
 {
+    const auto initial = initialRecords();
     const Lock lock(m_directory);
-    if (!lock || !ensureLog()) {
+    if (!lock || !ensureLog(initial)) {
         return false;
     }
     QFile file(logPath());
@@ -159,20 +160,24 @@ bool CaptureHistory::add(const CaptureRecord& record)
            file.flush();
 }
 
-QList<CaptureRecord> CaptureHistory::records() const
+QList<CaptureRecord> CaptureHistory::records(bool* okay) const
 {
+    const auto initial = initialRecords();
     const Lock lock(m_directory);
-    if (!lock || !ensureLog()) {
-        return {};
+    const bool readable =
+      lock && ensureLog(initial) && QFileInfo(logPath()).isReadable();
+    if (okay != nullptr) {
+        *okay = readable;
     }
-    return read();
+    return readable ? read() : QList<CaptureRecord>();
 }
 
 bool CaptureHistory::remove(const QStringList& paths)
 {
+    const auto initial = initialRecords();
     const Lock lock(m_directory);
     // Writing after a failed read would lose everything
-    if (!lock || !ensureLog() || !QFileInfo(logPath()).isReadable()) {
+    if (!lock || !ensureLog(initial) || !QFileInfo(logPath()).isReadable()) {
         return false;
     }
     auto records = read();
@@ -197,11 +202,10 @@ bool CaptureHistory::clear()
     return true;
 }
 
-// Create the log if this is the first use. Requires the lock.
-bool CaptureHistory::ensureLog() const
+QList<CaptureRecord> CaptureHistory::initialRecords() const
 {
     if (QFileInfo::exists(logPath())) {
-        return true;
+        return {};
     }
     QStringList filters;
     for (const auto& suffix : imageSuffixes() + videoSuffixes()) {
@@ -224,7 +228,13 @@ bool CaptureHistory::ensureLog() const
             }
         }
     }
-    return write(records);
+    return records;
+}
+
+// Create the log if this is the first use. Requires the lock.
+bool CaptureHistory::ensureLog(const QList<CaptureRecord>& initial) const
+{
+    return QFileInfo::exists(logPath()) || write(initial);
 }
 
 QList<CaptureRecord> CaptureHistory::read() const

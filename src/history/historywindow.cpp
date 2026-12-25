@@ -131,12 +131,18 @@ HistoryWindow::HistoryWindow(const CaptureHistory& history, QWidget* parent)
     // Other processes add captures as well
     m_reloadTimer.setSingleShot(true);
     m_reloadTimer.setInterval(RELOAD_DELAY_MS);
-    connect(&m_reloadTimer, &QTimer::timeout, this, &HistoryWindow::reload);
+    connect(&m_reloadTimer, &QTimer::timeout, m_model, &HistoryModel::reload);
     connect(&m_watcher,
             &QFileSystemWatcher::fileChanged,
             &m_reloadTimer,
             qOverload<>(&QTimer::start));
-    reload();
+    connect(m_model,
+            &HistoryModel::aboutToReload,
+            this,
+            &HistoryWindow::rememberSelection);
+    connect(m_model, &HistoryModel::reloaded, this, &HistoryWindow::onReloaded);
+    updateState();
+    m_model->reload();
     m_search->setFocus();
 }
 
@@ -215,25 +221,34 @@ void HistoryWindow::keyPressEvent(QKeyEvent* event)
     QWidget::keyPressEvent(event);
 }
 
-void HistoryWindow::reload()
+void HistoryWindow::rememberSelection()
 {
-    const QString path = currentPath();
-    const int row = m_list->currentIndex().row();
-    const int scroll = m_list->verticalScrollBar()->value();
-    m_model->reload();
+    m_selectedPath = currentPath();
+    m_selectedRow = m_list->currentIndex().row();
+    m_scroll = m_list->verticalScrollBar()->value();
+}
+
+void HistoryWindow::onReloaded(bool okay)
+{
+    m_loaded = m_loaded || okay;
     // Files that are replaced are not watched anymore
     if (m_watcher.files().isEmpty()) {
         m_watcher.addPath(m_history.logPath());
     }
+    if (!okay) {
+        updateState();
+        m_status->setText(tr("Unable to read the history"));
+        return;
+    }
     const auto same =
       m_filter->match(m_filter->index(0, 0),
                       HistoryModel::PathRole,
-                      path,
+                      m_selectedPath,
                       1,
                       Qt::MatchExactly | Qt::MatchCaseSensitive);
     // Select the neighbor if the capture was removed
-    selectRow(same.isEmpty() ? qMax(0, row) : same.first().row());
-    m_list->verticalScrollBar()->setValue(scroll);
+    selectRow(same.isEmpty() ? qMax(0, m_selectedRow) : same.first().row());
+    m_list->verticalScrollBar()->setValue(m_scroll);
 }
 
 void HistoryWindow::selectRow(int row)
@@ -246,7 +261,9 @@ void HistoryWindow::selectRow(int row)
 void HistoryWindow::updateState()
 {
     const int count = m_filter->rowCount();
-    if (m_model->rowCount() == 0) {
+    if (!m_loaded) {
+        m_message->setText(tr("Reading the history..."));
+    } else if (m_model->rowCount() == 0) {
         m_message->setText(tr("There are no captures yet. Screenshots and "
                               "videos appear here once they are saved."));
     } else {
@@ -272,7 +289,7 @@ void HistoryWindow::openCapture()
         return;
     }
     if (!QFileInfo::exists(path)) {
-        reload();
+        m_model->reload();
         m_status->setText(tr("The file does not exist anymore"));
     } else if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
         m_status->setText(tr("Unable to open the file"));
@@ -331,7 +348,7 @@ void HistoryWindow::removeFromHistory()
         m_status->setText(tr("Unable to change the history"));
         return;
     }
-    reload();
+    m_model->reload();
 }
 
 void HistoryWindow::moveToTrash()
@@ -352,7 +369,7 @@ void HistoryWindow::moveToTrash()
         return;
     }
     m_history.remove({ path });
-    reload();
+    m_model->reload();
 }
 
 void HistoryWindow::clearHistory()
@@ -368,5 +385,5 @@ void HistoryWindow::clearHistory()
         m_status->setText(tr("Unable to change the history"));
         return;
     }
-    reload();
+    m_model->reload();
 }

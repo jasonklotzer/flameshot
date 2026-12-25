@@ -28,12 +28,18 @@ public:
     explicit HistoryModel(const CaptureHistory& history,
                           QObject* parent = nullptr);
 
+    // Reads the history in the background and emits reloaded()
     void reload();
     const CaptureRecord& record(int row) const;
 
     int rowCount(const QModelIndex& parent = {}) const override;
     // Asking for the decoration loads the thumbnail
     QVariant data(const QModelIndex& index, int role) const override;
+
+signals:
+    void aboutToReload();
+    // The captures stay the same if the history could not be read
+    void reloaded(bool okay);
 
 private:
     struct Entry
@@ -42,6 +48,7 @@ private:
         qint64 bytes;
     };
 
+    void apply(const QList<Entry>& entries, bool okay);
     QString details(const Entry& entry) const;
     void onThumbnail(const QString& path,
                      const QImage& thumbnail,
@@ -50,6 +57,8 @@ private:
     CaptureHistory m_history;
     QList<Entry> m_entries;
     ThumbnailLoader* m_loader;
+    bool m_loading = false;
+    bool m_reloadAgain = false;
     mutable QCache<QString, QImage> m_thumbnails;
     QHash<QString, QSize> m_sizes; // of images without one in the history
 };

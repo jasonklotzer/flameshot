@@ -114,6 +114,10 @@ bool saveToFilesystem(const QPixmap& capture,
         } else {
             okay = capture.save(&file);
         }
+        // Notices a full disk
+        okay = file.flush() && okay;
+        const auto fileError = file.error();
+        const QString fileErrorString = file.errorString();
         file.close();
 
         QString saveMessage = messagePrefix;
@@ -130,8 +134,8 @@ bool saveToFilesystem(const QPixmap& capture,
         } else {
             saveMessage +=
               QObject::tr("Error trying to save as ") + completePath;
-            if (file.error() != QFile::NoError) {
-                saveMessage += ": " + file.errorString();
+            if (fileError != QFile::NoError) {
+                saveMessage += ": " + fileErrorString;
             }
             notificationPath = "";
             AbstractLogger::error().attachNotificationPath(notificationPath)
@@ -401,6 +405,10 @@ bool saveToFilesystemGUI(const QPixmap& capture, const CaptureSource& source)
         } else {
             okay = capture.save(&file);
         }
+        // Notices a full disk
+        okay = file.flush() && okay;
+        const auto fileError = file.error();
+        const QString fileErrorString = file.errorString();
         file.close();
 
         if (okay) {
@@ -426,8 +434,8 @@ bool saveToFilesystemGUI(const QPixmap& capture, const CaptureSource& source)
         } else {
             QString msg = QObject::tr("Error trying to save as ") + savePath;
 
-            if (file.error() != QFile::NoError) {
-                msg += ": " + file.errorString();
+            if (fileError != QFile::NoError) {
+                msg += ": " + fileErrorString;
             }
 
             QMessageBox saveErrBox(

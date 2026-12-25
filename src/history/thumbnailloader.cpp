@@ -3,8 +3,11 @@
 
 #include "thumbnailloader.h"
 
+#include "history/backgroundpool.h"
+
 #include <QCryptographicHash>
 #include <QImageReader>
+#include <QPointer>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -55,36 +58,32 @@ QImage readDesktopThumbnail(const QString& path)
 
 ThumbnailLoader::ThumbnailLoader(QObject* parent)
   : QObject(parent)
-{
-    m_pool.setMaxThreadCount(THREADS);
-}
-
-ThumbnailLoader::~ThumbnailLoader()
-{
-    m_pool.clear();
-    m_pool.waitForDone();
-}
+{}
 
 void ThumbnailLoader::request(const QString& path,
                               bool video,
                               const QString& poster)
 {
+    static auto* pool = createBackgroundPool(THREADS);
     if (m_pending.contains(path)) {
         return;
     }
     m_pending.insert(path);
-    m_pool.start(
-      [this, path, video, poster]() {
+    pool->start(
+      [loader = QPointer(this), path, video, poster]() {
           QSize size;
           QImage image = read(video ? poster : path, video ? nullptr : &size);
           if (video && image.isNull()) {
               image = readDesktopThumbnail(path);
           }
+          // The loader may only be used in its own thread
           QMetaObject::invokeMethod(
-            this,
-            [this, path, image, size]() {
-                m_pending.remove(path);
-                emit loaded(path, image, size);
+            qApp,
+            [loader, path, image, size]() {
+                if (loader) {
+                    loader->m_pending.remove(path);
+                    emit loader->loaded(path, image, size);
+                }
             },
             Qt::QueuedConnection);
       },

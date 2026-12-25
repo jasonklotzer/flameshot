@@ -22,6 +22,10 @@ public:
     // Wayland does not let applications listen for shortcuts
     static bool isSupported();
 
+    // False for keys that are needed for typing and moving around, they would
+    // stop working in all applications
+    static bool isAllowed(const QKeySequence& shortcut);
+
     // Replaces the previous shortcut, an empty one only removes it. Returns
     // false if another application uses it or if the key is not supported.
     bool setShortcut(const QKeySequence& shortcut);
