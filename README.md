@@ -177,6 +177,10 @@ On minimal X11 window managers (i3, dwm, xmonad, bspwm, ...), capturing may fail
 
 On GNOME with X11, Flameshot can record a video of the selection while you draw on it. Please [refer to this document](docs/recording.md) for details.
 
+### Capture history
+
+Flameshot remembers the screenshots and videos you save. Open the list from the tray menu or with `flameshot history`. Please [refer to this document](docs/history.md) for details.
+
 ### CLI configuration
 
 You can use the graphical menu to configure Flameshot, but alternatively you can use your terminal or scripts to do so.

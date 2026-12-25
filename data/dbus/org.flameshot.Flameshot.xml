@@ -44,5 +44,12 @@
       <arg name="notification" type="s" direction="in"/>
     </method>
 
+    <!--
+        showHistory:
+
+        Show the window with the saved screenshots and videos.
+    -->
+    <method name="showHistory"/>
+
   </interface>
 </node>

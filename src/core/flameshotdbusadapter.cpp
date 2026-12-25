@@ -31,3 +31,8 @@ void FlameshotDBusAdapter::attachPin(const QByteArray& data)
 {
     FlameshotDaemon::instance()->attachPin(data);
 }
+
+void FlameshotDBusAdapter::showHistory()
+{
+    FlameshotDaemon::showHistory();
+}

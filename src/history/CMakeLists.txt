@@ -8,4 +8,12 @@ target_sources(
           currentsource.cpp
           recordcapture.h
           recordcapture.cpp
+          historydelegate.h
+          historydelegate.cpp
+          historymodel.h
+          historymodel.cpp
+          historywindow.h
+          historywindow.cpp
+          thumbnailloader.h
+          thumbnailloader.cpp
 )
