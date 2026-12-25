@@ -18,6 +18,7 @@
 #include "recording/recordingsession.h"
 #endif
 #include "tools/copy/copytool.h"
+#include "history/capturesource.h"
 #include "utils/abstractlogger.h"
 #include "utils/screengrabber.h"
 #include "utils/screenshotsaver.h"
@@ -327,11 +328,24 @@ CaptureWidget::~CaptureWidget()
         setLastRegion(lastRegion);
         QRect geometry(m_context.selection);
         geometry.setTopLeft(geometry.topLeft() + m_context.widgetOffset);
+        selectCaptureSource();
         Flameshot::instance()->exportCapture(
           pixmap(), geometry, m_context.request);
     } else if (!m_recordingStarted) {
         emit Flameshot::instance()->captureFailed();
     }
+}
+
+// Tell the history what the capture shows
+void CaptureWidget::selectCaptureSource()
+{
+    const QScreen* screen =
+      m_selectedScreen ? m_selectedScreen : QGuiApplication::primaryScreen();
+    // The selection is in physical pixels, relative to the screen
+    const QRect region = m_context.selection.isNull()
+                           ? QRect({ 0, 0 }, m_context.screenshot.size())
+                           : m_context.selection;
+    CaptureSources::select(region.translated(screen->geometry().topLeft()));
 }
 
 void CaptureWidget::initButtons()
@@ -1552,6 +1566,7 @@ void CaptureWidget::startRecording()
               Annotation(tool->copy(nullptr), &QObject::deleteLater));
         }
     }
+    selectCaptureSource();
     if (RecordingSession::start(request)) {
         m_recordingStarted = true;
         close();

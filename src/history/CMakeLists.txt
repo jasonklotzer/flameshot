@@ -3,4 +3,7 @@ target_sources(
   PRIVATE capturehistory.h
           capturehistory.cpp
           standardhistory.cpp
+          capturesource.h
+          capturesource.cpp
+          currentsource.cpp
 )

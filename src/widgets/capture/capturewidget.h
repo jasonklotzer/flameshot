@@ -124,6 +124,7 @@ private:
     void initPanel();
     void initSelection();
     void initShortcuts();
+    void selectCaptureSource();
     void initButtons();
 #ifdef ENABLE_RECORDING
     void startRecording();

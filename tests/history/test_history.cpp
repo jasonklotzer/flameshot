@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Flameshot Contributors
 
 #include "history/capturehistory.h"
+#include "history/capturesource.h"
 
 #include <QtTest>
 
@@ -248,6 +249,39 @@ private slots:
         r.app = "Firefox";
         r.title = "Invoice 1042";
         QTEST(r.matches(query, today), "expected");
+    }
+
+    void pickSource_data()
+    {
+        QTest::addColumn<QList<SourceWindow>>("windows");
+        QTest::addColumn<QRect>("region");
+        QTest::addColumn<QString>("expected");
+        const QRect screen(0, 0, 1000, 800);
+        const QRect left(0, 0, 500, 800);
+        const QRect right(500, 0, 500, 800);
+        const QList<SourceWindow> sideBySide{ { left, "a", "A" },
+                                              { right, "b", "B" } };
+        QTest::newRow("no windows") << QList<SourceWindow>() << screen << "";
+        QTest::newRow("outside")
+          << sideBySide << QRect(2000, 0, 100, 100) << "";
+        QTest::newRow("largest part wins")
+          << sideBySide << QRect(400, 0, 300, 100) << "b";
+        QTest::newRow("topmost wins a tie")
+          << sideBySide << QRect(400, 0, 200, 100) << "a";
+        QTest::newRow("hidden window loses")
+          << QList<SourceWindow>{ { screen, "top", "" },
+                                  { screen, "hidden", "" } }
+          << screen << "top";
+        QTest::newRow("only the visible part counts")
+          << QList<SourceWindow>{ { QRect(0, 0, 600, 800), "top", "" },
+                                  { screen, "below", "" } }
+          << screen << "top";
+    }
+    void pickSource()
+    {
+        QFETCH(QList<SourceWindow>, windows);
+        QFETCH(QRect, region);
+        QTEST(CaptureSources::pick(windows, region).app, "expected");
     }
 };
 
