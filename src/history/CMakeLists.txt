@@ -1,0 +1,20 @@
+target_sources(
+  flameshot
+  PRIVATE backgroundpool.h
+          capturehistory.h
+          capturehistory.cpp
+          standardhistory.cpp
+          capturesource.h
+          capturesource.cpp
+          currentsource.cpp
+          recordcapture.h
+          recordcapture.cpp
+          historydelegate.h
+          historydelegate.cpp
+          historymodel.h
+          historymodel.cpp
+          historywindow.h
+          historywindow.cpp
+          thumbnailloader.h
+          thumbnailloader.cpp
+)

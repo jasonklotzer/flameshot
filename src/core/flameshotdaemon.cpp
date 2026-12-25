@@ -1,5 +1,9 @@
 #include "flameshotdaemon.h"
 #include "core/flameshot.h"
+#include "core/globalhotkey.h"
+#include "core/qguiappcurrentscreen.h"
+#include "history/capturehistory.h"
+#include "history/historywindow.h"
 #include "tools/pin/pinwidget.h"
 #include "utils/abstractlogger.h"
 #include "utils/confighandler.h"
@@ -11,8 +15,18 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QIODevice>
+#include <QImageReader>
+#include <QMimeData>
 #include <QPixmap>
 #include <QRect>
+#include <QScreen>
+#include <QUrl>
+
+#ifdef ENABLE_RECORDING
+#include <cstdlib>
+#include <memory>
+#include <xcb/xcb.h>
+#endif
 
 #if !(defined(Q_OS_MACOS) || defined(Q_OS_WIN))
 #include <QDBusConnection>
@@ -57,6 +71,55 @@ void readPin(QDataStream& stream, QPixmap& pixmap, QRect& geometry)
         pixmap.setDevicePixelRatio(devicePixelRatio);
     }
 }
+
+// The daemon was not used just now, so window managers may refuse to put its
+// window in front of the others. They don't if a pager asks for it.
+void focusWindow(const QWidget* window)
+{
+#ifdef ENABLE_RECORDING // xcb is available
+    auto* x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+    if (x11 == nullptr) {
+        return;
+    }
+    constexpr uint32_t SOURCE_PAGER = 2;
+    const QByteArray name("_NET_ACTIVE_WINDOW");
+    auto* connection = x11->connection();
+    const std::unique_ptr<xcb_intern_atom_reply_t, decltype(&std::free)> atom(
+      xcb_intern_atom_reply(
+        connection,
+        xcb_intern_atom(connection, false, name.size(), name.constData()),
+        nullptr),
+      &std::free);
+    if (!atom) {
+        return;
+    }
+    xcb_client_message_event_t event{};
+    event.response_type = XCB_CLIENT_MESSAGE;
+    event.format = 32;
+    event.window = static_cast<xcb_window_t>(window->winId());
+    event.type = atom->atom;
+    event.data.data32[0] = SOURCE_PAGER;
+    xcb_send_event(
+      connection,
+      false,
+      xcb_setup_roots_iterator(xcb_get_setup(connection)).data->root,
+      XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY | XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT,
+      reinterpret_cast<const char*>(&event));
+    xcb_flush(connection);
+#else
+    Q_UNUSED(window)
+#endif
+}
+
+// Read a message written by FlameshotDaemon::copyToClipboard. Older versions
+// don't send what the screenshot shows, the source stays empty then.
+void readScreenshot(QDataStream& stream, QPixmap& pixmap, CaptureSource& source)
+{
+    stream >> pixmap >> source.app >> source.title;
+    if (stream.status() != QDataStream::Ok) {
+        source = {};
+    }
+}
 }
 
 /**
@@ -88,6 +151,7 @@ FlameshotDaemon::FlameshotDaemon()
   , m_hostingClipboard(false)
   , m_clipboardSignalBlocked(false)
   , m_trayIcon(nullptr)
+  , m_historyHotkey(new GlobalHotkey(this))
 #if !defined(DISABLE_UPDATE_CHECKER)
   , m_appLatestVersion(QStringLiteral(APP_VERSION).replace("v", ""))
   , m_showManualCheckAppUpdateStatus(false)
@@ -112,7 +176,12 @@ FlameshotDaemon::FlameshotDaemon()
                 ConfigHandler config;
                 enableTrayIcon(!config.disabledTrayIcon());
                 m_persist = !config.autoCloseIdleDaemon();
+                updateHistoryHotkey();
             });
+    connect(m_historyHotkey,
+            &GlobalHotkey::activated,
+            this,
+            &FlameshotDaemon::openHistoryWindow);
 
 #if !defined(DISABLE_UPDATE_CHECKER)
     if (ConfigHandler().checkForUpdates()) {
@@ -127,6 +196,7 @@ void FlameshotDaemon::start()
         m_instance = new FlameshotDaemon();
         // Tray icon needs FlameshotDaemon::instance() to be non-null
         m_instance->initTrayIcon();
+        m_instance->updateHistoryHotkey();
         qApp->setQuitOnLastWindowClosed(false);
     }
 }
@@ -156,10 +226,11 @@ void FlameshotDaemon::createPin(const QPixmap& capture, QRect geometry)
 #endif
 }
 
-void FlameshotDaemon::copyToClipboard(const QPixmap& capture)
+void FlameshotDaemon::copyToClipboard(const QPixmap& capture,
+                                      const CaptureSource& source)
 {
     if (instance()) {
-        instance()->attachScreenshotToClipboard(capture);
+        instance()->attachScreenshotToClipboard(capture, source);
         return;
     }
 
@@ -169,10 +240,11 @@ void FlameshotDaemon::copyToClipboard(const QPixmap& capture)
 #if defined(USE_KDSINGLEAPPLICATION) &&                                        \
   (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
     auto kdsa = KDSingleApplication(QStringLiteral("org.flameshot.Flameshot"));
-    stream << QStringLiteral("attachScreenshotToClipboard") << capture;
+    stream << QStringLiteral("attachScreenshotToClipboard") << capture
+           << source.app << source.title;
     kdsa.sendMessage(data);
 #else
-    stream << capture;
+    stream << capture << source.app << source.title;
     QDBusMessage m =
       createMethodCall(QStringLiteral("attachScreenshotToClipboard"));
 
@@ -200,6 +272,56 @@ void FlameshotDaemon::copyToClipboard(const QString& text,
     auto m = createMethodCall(QStringLiteral("attachTextToClipboard"));
     m << text << notification;
     call(m);
+#endif
+}
+
+bool FlameshotDaemon::copyFileToClipboard(const QString& path, bool video)
+{
+    std::function<void()> setClipboard;
+    if (video) {
+        setClipboard = [path]() {
+            const QUrl url = QUrl::fromLocalFile(path);
+            auto* data = new QMimeData();
+            data->setUrls({ url });
+            // For the file manager of GNOME
+            data->setData("x-special/gnome-copied-files",
+                          "copy\n" + url.toEncoded());
+            QApplication::clipboard()->setMimeData(data);
+        };
+    } else {
+        QImageReader reader(path);
+        reader.setDecideFormatFromContent(true);
+        reader.setAutoTransform(true);
+        const QPixmap image = QPixmap::fromImageReader(&reader);
+        if (image.isNull()) {
+            return false;
+        }
+        // Not saveToClipboard(), it may save the image once more
+        setClipboard = [image]() {
+            saveToClipboardMime(
+              image, ConfigHandler().useJpgForClipboard() ? "jpeg" : "png");
+        };
+    }
+    if (instance()) {
+        instance()->hostClipboard(setClipboard);
+    } else {
+        setClipboard();
+    }
+    return true;
+}
+
+bool FlameshotDaemon::showHistory()
+{
+    if (instance()) {
+        instance()->openHistoryWindow();
+        return true;
+    }
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+    return false;
+#else
+    const auto reply = QDBusConnection::sessionBus().call(
+      createMethodCall(QStringLiteral("showHistory")));
+    return reply.type() != QDBusMessage::ErrorMessage;
 #endif
 }
 
@@ -332,7 +454,13 @@ void FlameshotDaemon::attachPin(const QPixmap& pixmap, QRect geometry)
     pinWidget->activateWindow();
 }
 
-void FlameshotDaemon::attachScreenshotToClipboard(const QPixmap& pixmap)
+void FlameshotDaemon::attachScreenshotToClipboard(const QPixmap& pixmap,
+                                                  const CaptureSource& source)
+{
+    hostClipboard([&]() { saveToClipboard(pixmap, source); });
+}
+
+void FlameshotDaemon::hostClipboard(const std::function<void()>& setClipboard)
 {
     m_hostingClipboard = true;
     QClipboard* clipboard = QApplication::clipboard();
@@ -340,8 +468,52 @@ void FlameshotDaemon::attachScreenshotToClipboard(const QPixmap& pixmap)
     // This variable is necessary because the signal doesn't get blocked on
     // windows for some reason
     m_clipboardSignalBlocked = true;
-    saveToClipboard(pixmap);
+    setClipboard();
     clipboard->blockSignals(false);
+}
+
+void FlameshotDaemon::updateHistoryHotkey()
+{
+    ConfigHandler config;
+    const QString shortcut = config.shortcut("CAPTURE_HISTORY");
+    // All shortcuts are empty while the configuration has an error
+    if (config.hasError() || shortcut == m_historyShortcut ||
+        !GlobalHotkey::isSupported()) {
+        return;
+    }
+    m_historyShortcut = shortcut;
+    if (!m_historyHotkey->setShortcut(QKeySequence(shortcut))) {
+        AbstractLogger::error()
+          << tr("The shortcut %1 for the capture history is not available. "
+                "Another application may use it.")
+               .arg(shortcut);
+    }
+}
+
+void FlameshotDaemon::openHistoryWindow()
+{
+    if (m_historyWindow == nullptr) {
+        m_historyWindow = new HistoryWindow(CaptureHistory::standard());
+        QWidget* window = m_historyWindow;
+        m_widgets.append(window);
+        connect(window, &QObject::destroyed, this, [this, window]() {
+            m_widgets.removeOne(window);
+            quitIfIdle();
+        });
+        window->show();
+        // Call show() first, otherwise the correct geometry cannot be fetched
+        // for centering the window on the screen
+        QRect position = window->frameGeometry();
+        position.moveCenter(
+          QGuiAppCurrentScreen().currentScreen()->availableGeometry().center());
+        window->move(position.topLeft());
+    }
+    m_historyWindow->setWindowState(m_historyWindow->windowState() &
+                                    ~Qt::WindowMinimized);
+    m_historyWindow->show();
+    m_historyWindow->raise();
+    m_historyWindow->activateWindow();
+    focusWindow(m_historyWindow);
 }
 
 // D-BUS / KDSingleApplication METHODS
@@ -361,9 +533,10 @@ void FlameshotDaemon::attachScreenshotToClipboard(const QByteArray& screenshot)
 {
     QDataStream stream(screenshot);
     QPixmap p;
-    stream >> p;
+    CaptureSource source;
+    readScreenshot(stream, p, source);
 
-    attachScreenshotToClipboard(p);
+    attachScreenshotToClipboard(p, source);
 }
 
 void FlameshotDaemon::attachTextToClipboard(const QString& text,
@@ -506,10 +679,12 @@ void FlameshotDaemon::messageReceivedFromSecondaryInstance(
         }
     } else if (methodCall == QStringLiteral("attachScreenshotToClipboard")) {
         QPixmap capture;
-        stream >> capture;
+        CaptureSource source;
+        readScreenshot(stream, capture, source);
         // qDebug() << "Pixmap:" << capture;
         if (!capture.isNull()) {
-            FlameshotDaemon::instance()->attachScreenshotToClipboard(capture);
+            FlameshotDaemon::instance()->attachScreenshotToClipboard(capture,
+                                                                     source);
         } else {
             qWarning() << "Received \"attachScreenshotToClipboard\" from "
                           "second instance, but pixmap is empty!";

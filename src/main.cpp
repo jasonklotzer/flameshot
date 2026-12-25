@@ -18,6 +18,10 @@
 #ifdef ENABLE_RECORDING
 #include "recording/recordingsession.h"
 #endif
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+#include "history/capturehistory.h"
+#include "history/historywindow.h"
+#endif
 #include "utils/abstractlogger.h"
 #include "utils/confighandler.h"
 #include "utils/filenamehandler.h"
@@ -303,6 +307,9 @@ int main(int argc, char* argv[])
       QObject::tr("Start a manual capture in GUI mode."));
     CommandArgument configArgument(QStringLiteral("config"),
                                    QObject::tr("Configure") + " flameshot.");
+    CommandArgument historyArgument(
+      QStringLiteral("history"),
+      QObject::tr("Show and search the saved screenshots and videos."));
     CommandArgument screenArgument(
       QStringLiteral("screen"),
       QObject::tr("Capture a screenshot of the specified monitor."));
@@ -441,6 +448,7 @@ int main(int argc, char* argv[])
     parser.AddArgument(fullArgument);
     parser.AddArgument(launcherArgument);
     parser.AddArgument(configArgument);
+    parser.AddArgument(historyArgument);
     auto helpOption = parser.addHelpOption();
     auto versionOption = parser.addVersionOption();
     parser.AddOptions({ pathOption,
@@ -488,6 +496,25 @@ int main(int argc, char* argv[])
         Flameshot* flameshot = Flameshot::instance();
         flameshot->launcher();
         qApp->exec();
+    } else if (parser.isSet(historyArgument)) { // HISTORY
+        reinitializeAsQApplication(argc, argv, translator, qtTranslator);
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+        QObject::connect(
+          qApp, &QApplication::lastWindowClosed, qApp, &QApplication::quit);
+        auto* window = new HistoryWindow(CaptureHistory::standard());
+        window->show();
+        qApp->exec();
+#else
+        // The daemon shows it, so there is only one, and what is copied from
+        // it stays in the clipboard
+        if (!FlameshotDaemon::showHistory()) {
+            AbstractLogger::error()
+              << QObject::tr("Unable to show the capture history. If Flameshot "
+                             "was updated, restart it.");
+            delete qApp;
+            return E_DBUSCONN;
+        }
+#endif
     } else if (parser.isSet(guiArgument)) { // GUI
         reinitializeAsQApplication(argc, argv, translator, qtTranslator);
 #ifdef ENABLE_RECORDING

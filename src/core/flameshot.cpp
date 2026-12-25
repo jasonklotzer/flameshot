@@ -66,6 +66,7 @@ void raiseAboveMenuBar(QWidget* widget)
 #ifdef ENABLE_RECORDING
 #include "recording/recordingsession.h"
 #endif
+#include "history/capturesource.h"
 #include "utils/abstractlogger.h"
 #include "utils/confighandler.h"
 #include "utils/screengrabber.h"
@@ -192,6 +193,7 @@ CaptureWidget* Flameshot::gui(const CaptureRequest& req)
             return nullptr;
         }
 
+        CaptureSources::snapshot();
         m_captureWindow = new CaptureWidget(request);
 
 #ifdef Q_OS_WIN
@@ -222,9 +224,11 @@ void Flameshot::screen(CaptureRequest req, const int screenNumber)
         return;
     }
 
+    CaptureSources::snapshot();
     bool ok = false;
     QPixmap p;
     QRect geometry;
+    QScreen* capturedScreen = nullptr;
 
     if (screenNumber < 0) {
         ScreenGrabber grabber;
@@ -232,6 +236,7 @@ void Flameshot::screen(CaptureRequest req, const int screenNumber)
         if (ok) {
             QScreen* selectedScreen = grabber.getSelectedScreen();
             if (selectedScreen) {
+                capturedScreen = selectedScreen;
                 geometry = ScreenGrabber().screenGeometry(selectedScreen);
             } else {
                 ok = false;
@@ -246,11 +251,13 @@ void Flameshot::screen(CaptureRequest req, const int screenNumber)
         QScreen* screen = qApp->screens()[screenNumber];
         p = ScreenGrabber().grabScreen(screen, ok);
         if (ok) {
+            capturedScreen = screen;
             geometry = ScreenGrabber().screenGeometry(screen);
         }
     }
 
     if (ok) {
+        QRect source({ 0, 0 }, p.size());
         QRect region = req.initialSelection();
         if (region.isNull()) {
             region = geometry;
@@ -259,7 +266,10 @@ void Flameshot::screen(CaptureRequest req, const int screenNumber)
             screenGeom.moveTopLeft({ 0, 0 });
             region = region.intersected(screenGeom);
             p = p.copy(region);
+            source = region;
         }
+        CaptureSources::select(
+          source.translated(capturedScreen->geometry().topLeft()));
         if (req.tasks() & CaptureRequest::PIN) {
             // change geometry for pin task
             req.addPinTask(region);
@@ -276,9 +286,11 @@ void Flameshot::full(const CaptureRequest& req)
         return;
     }
 
+    CaptureSources::snapshot();
     bool ok = true;
     QPixmap p(ScreenGrabber().grabFullDesktop(ok));
     if (ok) {
+        CaptureSources::select({});
         QRect selection; // `flameshot full` does not support region selection
         exportCapture(p, selection, req);
     } else {
@@ -508,14 +520,14 @@ void Flameshot::exportCapture(const QPixmap& capture,
 
     if (tasks & CR::SAVE) {
         if (req.path().isEmpty()) {
-            saveToFilesystemGUI(capture);
+            saveToFilesystemGUI(capture, CaptureSources::current());
         } else {
-            saveToFilesystem(capture, path);
+            saveToFilesystem(capture, path, "", CaptureSources::current());
         }
     }
 
     if (tasks & CR::COPY) {
-        FlameshotDaemon::copyToClipboard(capture);
+        FlameshotDaemon::copyToClipboard(capture, CaptureSources::current());
     }
 
     if (tasks & CR::PIN) {

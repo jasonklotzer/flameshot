@@ -4,6 +4,7 @@
 #include "recordingsession.h"
 
 #include "core/flameshot.h"
+#include "history/recordcapture.h"
 #include "recording/recordinggeometry.h"
 #include "recording/recordingtoolbar.h"
 #include "recording/screencastclient.h"
@@ -35,6 +36,8 @@ constexpr int MIN_REGION_SIZE = 16;
 constexpr int BORDER_WIDTH = 3;
 // Time for the compositor to remove the capture widget from the screen
 constexpr int START_DELAY_MS = 400;
+constexpr int POSTER_DELAY_MS = 200;
+constexpr int POSTER_SIZE = 512;
 
 // Frame around the recorded region, just outside of it
 class RecordingBorder : public QWidget
@@ -139,6 +142,7 @@ RecordingSession::RecordingSession(const RecordingRequest& request)
                                    request.color))
   , m_toolbar(new RecordingToolbar(m_overlay))
   , m_border(new RecordingBorder(m_region))
+  , m_source(CaptureSources::current())
 {
     connect(
       m_client, &ScreencastClient::started, this, &RecordingSession::onStarted);
@@ -245,6 +249,7 @@ void RecordingSession::onStarted(const QString& path)
     m_elapsedTimer.start();
     updateElapsed();
     m_toolbar->setRecording(true);
+    QTimer::singleShot(POSTER_DELAY_MS, this, &RecordingSession::grabPoster);
 
     const auto next = m_afterStart;
     m_afterStart = AfterStart::Record;
@@ -275,6 +280,7 @@ void RecordingSession::restart()
 void RecordingSession::stopRecorder(bool restart)
 {
     m_state = State::Stopping;
+    m_durationMs = m_elapsed.elapsed();
     m_restartAfterStop = restart;
     m_elapsedTimer.stop();
     m_toolbar->setRecording(false);
@@ -292,6 +298,17 @@ void RecordingSession::onStopped()
         startRecorder();
         return;
     }
+    const QSize size =
+      RecordingGeometry::toPhysical(m_request.screen->geometry().topLeft(),
+                                    m_request.screen->devicePixelRatio(),
+                                    m_request.selection)
+        .size();
+    // GNOME Shell rounds down to even numbers
+    recordCapture(m_path,
+                  size - QSize(size.width() % 2, size.height() % 2),
+                  m_source,
+                  m_durationMs,
+                  m_poster);
     AbstractLogger::info().attachNotificationPath(m_path)
       << tr("Recording saved as ") + m_path;
     finish();
@@ -306,6 +323,20 @@ void RecordingSession::onFailed(const QString& reason)
     }
     AbstractLogger::error() << message;
     finish();
+}
+
+void RecordingSession::grabPoster()
+{
+    const QRect& region = m_request.selection;
+    const QPixmap poster = m_request.screen->grabWindow(
+      0, region.x(), region.y(), region.width(), region.height());
+    if (!poster.isNull()) {
+        m_poster = poster.scaled(
+          QSize(POSTER_SIZE, POSTER_SIZE).boundedTo(poster.size()),
+          Qt::KeepAspectRatio,
+          Qt::SmoothTransformation);
+        m_poster.setDevicePixelRatio(1);
+    }
 }
 
 void RecordingSession::updateElapsed()

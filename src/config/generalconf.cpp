@@ -54,6 +54,7 @@ GeneralConf::GeneralConf(QWidget* parent)
     initVideoSavePath();
 #endif
     initCopyPathAfterSave();
+    initSaveCaptureHistory();
     initAntialiasingPinZoom();
     initUndoLimit();
     initInsecurePixelate();
@@ -98,6 +99,7 @@ void GeneralConf::_updateComponents(bool allowEmptySavePath)
     m_autostart->setChecked(config.startupLaunch());
     m_saveAfterCopy->setChecked(config.saveAfterCopy());
     m_copyPathAfterSave->setChecked(config.copyPathAfterSave());
+    m_saveCaptureHistory->setChecked(config.saveCaptureHistory());
     m_antialiasingPinZoom->setChecked(config.antialiasingPinZoom());
     m_useJpgForClipboard->setChecked(config.useJpgForClipboard());
     m_copyOnDoubleClick->setChecked(config.copyOnDoubleClick());
@@ -740,6 +742,19 @@ void GeneralConf::initCopyPathAfterSave()
     m_scrollAreaLayout->addWidget(m_copyPathAfterSave);
     connect(m_copyPathAfterSave, &QCheckBox::clicked, this, [](bool checked) {
         ConfigHandler().setCopyPathAfterSave(checked);
+    });
+}
+
+void GeneralConf::initSaveCaptureHistory()
+{
+    m_saveCaptureHistory =
+      new QCheckBox(tr("Keep a history of captures"), this);
+    m_saveCaptureHistory->setToolTip(
+      tr("Remember where screenshots and videos are saved, and the title of "
+         "the window they show, to find them in the capture history"));
+    m_scrollAreaLayout->addWidget(m_saveCaptureHistory);
+    connect(m_saveCaptureHistory, &QCheckBox::clicked, this, [](bool checked) {
+        ConfigHandler().setSaveCaptureHistory(checked);
     });
 }
 

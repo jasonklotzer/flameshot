@@ -3,6 +3,7 @@
 
 #include "shortcutswidget.h"
 #include "config/setshortcutwidget.h"
+#include "core/globalhotkey.h"
 #include "core/qguiappcurrentscreen.h"
 #include "tools/capturetool.h"
 #include "tools/toolfactory.h"
@@ -151,7 +152,16 @@ void ShortcutsWidget::onShortcutCellClicked(int row, int col)
                 shortcutValue = QKeySequence("");
             }
 #endif
-            if (m_config.setShortcut(shortcutName, shortcutValue.toString())) {
+            if (shortcutName == "CAPTURE_HISTORY" && !shortcutValue.isEmpty() &&
+                shortcutValue != QKeySequence(Qt::Key_Escape) &&
+                !GlobalHotkey::isAllowed(shortcutValue)) {
+                QMessageBox::warning(
+                  this,
+                  tr("Set Shortcut"),
+                  tr("This shortcut works in all applications, so it needs "
+                     "Ctrl, Alt or Meta, or a key like F9 or Print."));
+            } else if (m_config.setShortcut(shortcutName,
+                                            shortcutValue.toString())) {
                 populateInfoTable();
             }
         }
@@ -226,10 +236,11 @@ void ShortcutsWidget::loadShortcuts()
                                   << "Shift+Print Screen");
 #endif
 #else
-    // TODO - Linux doesn't support global shortcuts for (XServer and Wayland),
-    // possibly it will be solved in the QHotKey library later. So it is
-    // disabled for now.
+    // TODO - The shortcut to take a screenshot is not available on Linux yet
 #endif
+    if (GlobalHotkey::isSupported()) {
+        appendShortcut("CAPTURE_HISTORY", tr("Capture history (global)"));
+    }
     m_shortcuts << (QStringList()
                     << "" << QObject::tr("Show color picker") << "Right Click");
     m_shortcuts << (QStringList() << "" << QObject::tr("Change the tool's size")

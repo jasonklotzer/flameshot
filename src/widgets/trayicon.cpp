@@ -190,9 +190,15 @@ void TrayIcon::initMenu()
             Flameshot::instance(),
             &Flameshot::openSavePath);
 
+    auto* historyAction = new QAction(tr("Capture &History"), this);
+    connect(historyAction, &QAction::triggered, this, []() {
+        FlameshotDaemon::showHistory();
+    });
+
     m_menu->addAction(m_captureAction);
     m_menu->addAction(m_launcherAction);
     m_menu->addSeparator();
+    m_menu->addAction(historyAction);
 #ifdef ENABLE_IMGUR
     m_menu->addAction(recentAction);
 #endif

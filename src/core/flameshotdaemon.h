@@ -1,7 +1,12 @@
 #pragma once
 
+#include "history/capturesource.h"
+
 #include <QByteArray>
 #include <QObject>
+#include <QPointer>
+
+#include <functional>
 
 #if !(defined(Q_OS_MACOS) || defined(Q_OS_WIN))
 #include <QtDBus/QDBusAbstractAdaptor>
@@ -13,6 +18,8 @@ class QDBusMessage;
 class QDBusConnection;
 class TrayIcon;
 class CaptureWidget;
+class GlobalHotkey;
+class HistoryWindow;
 
 #if !defined(DISABLE_UPDATE_CHECKER)
 class QNetworkAccessManager;
@@ -27,9 +34,14 @@ public:
     static void start();
     static FlameshotDaemon* instance();
     static void createPin(const QPixmap& capture, QRect geometry);
-    static void copyToClipboard(const QPixmap& capture);
+    static void copyToClipboard(const QPixmap& capture,
+                                const CaptureSource& source = {});
     static void copyToClipboard(const QString& text,
                                 const QString& notification = "");
+    // Copy an image, or the file itself if it is a video
+    static bool copyFileToClipboard(const QString& path, bool video);
+    // Returns false if the daemon could not be reached
+    static bool showHistory();
     static bool isThisInstanceHostingWidgets();
 
     void sendTrayNotification(
@@ -62,12 +74,17 @@ private:
     FlameshotDaemon();
     void quitIfIdle();
     void attachPin(const QPixmap& pixmap, QRect geometry);
-    void attachScreenshotToClipboard(const QPixmap& pixmap);
+    void attachScreenshotToClipboard(const QPixmap& pixmap,
+                                     const CaptureSource& source);
 
     void attachPin(const QByteArray& data);
     void attachScreenshotToClipboard(const QByteArray& screenshot);
     void attachTextToClipboard(const QString& text,
                                const QString& notification);
+
+    void openHistoryWindow();
+    void updateHistoryHotkey();
+    void hostClipboard(const std::function<void()>& setClipboard);
 
     void initTrayIcon();
     void enableTrayIcon(bool enable);
@@ -82,6 +99,9 @@ private:
     bool m_hostingClipboard;
     bool m_clipboardSignalBlocked;
     QList<QWidget*> m_widgets;
+    QPointer<HistoryWindow> m_historyWindow;
+    GlobalHotkey* m_historyHotkey;
+    QString m_historyShortcut;
     TrayIcon* m_trayIcon;
 
 #if !defined(DISABLE_UPDATE_CHECKER)

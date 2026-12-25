@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "history/capturesource.h"
 #include "recording/recordingoverlay.h"
 
 #include <QElapsedTimer>
@@ -68,6 +69,7 @@ private:
     void onFailed(const QString& reason);
     void stopRecorder(bool restart);
     void updateElapsed();
+    void grabPoster();
     void finish();
 
     static QPointer<RecordingSession> m_instance;
@@ -83,6 +85,9 @@ private:
     QElapsedTimer m_elapsed;
     QTimer m_elapsedTimer;
     QString m_path;
+    QPixmap m_poster; // shown for the video in the history
+    qint64 m_durationMs = -1;
+    CaptureSource m_source;
     State m_state = State::Starting;
     AfterStart m_afterStart = AfterStart::Record;
     bool m_restartAfterStop = false;

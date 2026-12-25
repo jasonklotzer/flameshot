@@ -67,7 +67,7 @@ end
 ###############
 
 # define the subcommands
-set -l SUBCOMMANDS gui screen full launcher config
+set -l SUBCOMMANDS gui screen full launcher history config
 
 # No subcommand
 complete -c flameshot                                                                                        --no-files --arguments "$SUBCOMMANDS" --condition __flameshot_no_positional_args 
@@ -109,6 +109,9 @@ __flameshot_complete full --long-option "help"        --short-option "h" --descr
 
 # LAUNCHER command
 __flameshot_complete launcher --no-files
+
+# HISTORY command
+__flameshot_complete history --no-files
 
 # CONFIG command
 __flameshot_complete config --no-files

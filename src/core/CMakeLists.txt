@@ -1,6 +1,7 @@
 target_sources(flameshot PRIVATE
     flameshot.h
     flameshotdaemon.h
+    globalhotkey.h
     qguiappcurrentscreen.h
 )
 
@@ -8,6 +9,7 @@ target_sources(flameshot PRIVATE
     capturerequest.cpp
     flameshot.cpp
     flameshotdaemon.cpp
+    globalhotkey.cpp
     qguiappcurrentscreen.cpp
 )
 

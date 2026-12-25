@@ -100,6 +100,7 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
 #endif
     OPTION("uploadWithoutConfirmation"   ,Bool               ( false         )),
     OPTION("saveAfterCopy"               ,Bool               ( false         )),
+    OPTION("saveCaptureHistory"          ,Bool               ( true          )),
     OPTION("savePath"                    ,ExistingDir        (               )),
     OPTION("savePathFixed"               ,Bool               ( false         )),
 #ifdef ENABLE_RECORDING
@@ -218,6 +219,7 @@ static QMap<QString, QSharedPointer<KeySequence>> recognizedShortcuts = {
     SHORTCUT("TYPE_SIZEINCREASE"        ,                           ),
     SHORTCUT("TYPE_SIZEDECREASE"        ,                           ),
     SHORTCUT("TYPE_CIRCLECOUNT"         ,                           ),
+    SHORTCUT("CAPTURE_HISTORY"          ,                           ),
     SHORTCUT("TYPE_CLOSE_ACTIVE_PIN_WINDOW"      ,   "Ctrl+Q"                ),
 };
 // clang-format on
@@ -242,24 +244,29 @@ ConfigHandler::ConfigHandler()
         ensureFileWatched();
         QObject::connect(m_configWatcher.data(),
                          &QFileSystemWatcher::fileChanged,
-                         this,
-                         [this](const QString& fileName) {
-                             emit getInstance()->fileChanged();
-
+                         // Not this object, the first one is often temporary
+                         m_configWatcher.data(),
+                         [](const QString& fileName) {
+                             // Watch it again first, to not miss a change that
+                             // happens in the meantime
                              if (QFile(fileName).exists()) {
                                  m_configWatcher->addPath(fileName);
                              }
                              if (m_skipNextErrorCheck) {
                                  m_skipNextErrorCheck = false;
-                                 return;
+                             } else {
+                                 ConfigHandler().checkAndHandleError();
+                                 if (!QFile(fileName).exists()) {
+                                     // File watcher stops watching a deleted
+                                     // file. Next time the config is accessed,
+                                     // force it to check for errors (and watch
+                                     // again).
+                                     m_errorCheckPending = true;
+                                 }
                              }
-                             ConfigHandler().checkAndHandleError();
-                             if (!QFile(fileName).exists()) {
-                                 // File watcher stops watching a deleted file.
-                                 // Next time the config is accessed, force it
-                                 // to check for errors (and watch again).
-                                 m_errorCheckPending = true;
-                             }
+                             // After the check, because all options have their
+                             // fallback value while there is an error
+                             emit getInstance() -> fileChanged();
                          });
     }
     firstInitialization = false;
@@ -746,12 +753,12 @@ void ConfigHandler::setErrorState(bool error) const
     if (!hadError && m_hasError) {
         QString msg = errorMessage();
         AbstractLogger::error() << msg;
-        emit getInstance()->error();
+        emit getInstance() -> error();
     } else if (hadError && !m_hasError) {
         auto msg =
           tr("You have successfully resolved the configuration error.");
         AbstractLogger::info() << msg;
-        emit getInstance()->errorResolved();
+        emit getInstance() -> errorResolved();
     }
 }
 
