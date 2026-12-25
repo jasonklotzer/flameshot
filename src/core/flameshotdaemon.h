@@ -1,5 +1,7 @@
 #pragma once
 
+#include "history/capturesource.h"
+
 #include <QByteArray>
 #include <QObject>
 
@@ -62,7 +64,8 @@ private:
     FlameshotDaemon();
     void quitIfIdle();
     void attachPin(const QPixmap& pixmap, QRect geometry);
-    void attachScreenshotToClipboard(const QPixmap& pixmap);
+    void attachScreenshotToClipboard(const QPixmap& pixmap,
+                                     const CaptureSource& source);
 
     void attachPin(const QByteArray& data);
     void attachScreenshotToClipboard(const QByteArray& screenshot);

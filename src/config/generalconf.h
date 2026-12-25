@@ -88,6 +88,7 @@ private:
     void initHistoryConfirmationToDelete();
     void initPredefinedColorPaletteLarge();
     void initSaveAfterCopy();
+    void initSaveCaptureHistory();
 #ifdef ENABLE_RECORDING
     void initVideoSavePath();
 #endif
@@ -150,6 +151,7 @@ private:
     QPushButton* m_exportButton;
     QPushButton* m_resetButton;
     QCheckBox* m_saveAfterCopy;
+    QCheckBox* m_saveCaptureHistory;
     QLineEdit* m_savePath;
 #ifdef ENABLE_RECORDING
     QLineEdit* m_videoSavePath;

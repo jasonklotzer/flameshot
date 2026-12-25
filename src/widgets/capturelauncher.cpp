@@ -6,6 +6,7 @@
 #include "config/cacheutils.h"
 #include "core/flameshot.h"
 #include "core/qguiappcurrentscreen.h"
+#include "history/capturesource.h"
 #include "utils/globalvalues.h"
 #include "utils/screenshotsaver.h"
 
@@ -238,7 +239,7 @@ void CaptureLauncher::onCaptureTaken(QPixmap const& screenshot)
       ui->captureType->currentData().toInt());
 
     if (mode == CaptureRequest::FULLSCREEN_MODE) {
-        saveToFilesystemGUI(screenshot);
+        saveToFilesystemGUI(screenshot, CaptureSources::current());
     }
     ui->launchButton->setEnabled(true);
 }

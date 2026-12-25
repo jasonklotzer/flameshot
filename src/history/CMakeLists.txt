@@ -6,4 +6,6 @@ target_sources(
           capturesource.h
           capturesource.cpp
           currentsource.cpp
+          recordcapture.h
+          recordcapture.cpp
 )

@@ -520,9 +520,9 @@ void Flameshot::exportCapture(const QPixmap& capture,
 
     if (tasks & CR::SAVE) {
         if (req.path().isEmpty()) {
-            saveToFilesystemGUI(capture);
+            saveToFilesystemGUI(capture, CaptureSources::current());
         } else {
-            saveToFilesystem(capture, path);
+            saveToFilesystem(capture, path, "", CaptureSources::current());
         }
     }
 

@@ -3,6 +3,7 @@
 
 #include "screenshotsaver.h"
 #include "core/flameshotdaemon.h"
+#include "history/recordcapture.h"
 #include "utils/abstractlogger.h"
 #include "utils/confighandler.h"
 #include "utils/desktopinfo.h"
@@ -97,7 +98,8 @@ void ensureEncodedImageUtiConverter()
 
 bool saveToFilesystem(const QPixmap& capture,
                       const QString& path,
-                      const QString& messagePrefix)
+                      const QString& messagePrefix,
+                      const CaptureSource& source)
 {
     QString completePath = FileNameHandler().properScreenshotPath(
       path, ConfigHandler().saveAsFileExtension());
@@ -112,6 +114,7 @@ bool saveToFilesystem(const QPixmap& capture,
         } else {
             okay = capture.save(&file);
         }
+        file.close();
 
         QString saveMessage = messagePrefix;
         QString notificationPath = completePath;
@@ -120,6 +123,7 @@ bool saveToFilesystem(const QPixmap& capture,
         }
 
         if (okay) {
+            recordCapture(completePath, capture.size(), source);
             saveMessage += QObject::tr("Capture saved as ") + completePath;
             AbstractLogger::info().attachNotificationPath(notificationPath)
               << saveMessage;
@@ -249,7 +253,7 @@ void saveToClipboardMime(const QPixmap& capture, const QString& imageType)
 
 // If data is saved to the clipboard before the notification is sent via
 // dbus, the application freezes.
-void saveToClipboard(const QPixmap& capture)
+void saveToClipboard(const QPixmap& capture, const CaptureSource& source)
 {
     // If we are able to properly save the file, save the file and copy to
     // clipboard.
@@ -257,7 +261,8 @@ void saveToClipboard(const QPixmap& capture)
         (!ConfigHandler().savePath().isEmpty())) {
         saveToFilesystem(capture,
                          ConfigHandler().savePath(),
-                         QObject::tr("Capture saved to clipboard."));
+                         QObject::tr("Capture saved to clipboard."),
+                         source);
     } else {
         AbstractLogger() << QObject::tr("Capture saved to clipboard.");
     }
@@ -357,7 +362,7 @@ bool saveToClipboardGnomeWorkaround(const QPixmap& pixmap, QWidget* keepAlive)
     return true;
 }
 
-bool saveToFilesystemGUI(const QPixmap& capture)
+bool saveToFilesystemGUI(const QPixmap& capture, const CaptureSource& source)
 {
     bool okay = false;
     ConfigHandler config;
@@ -396,8 +401,10 @@ bool saveToFilesystemGUI(const QPixmap& capture)
         } else {
             okay = capture.save(&file);
         }
+        file.close();
 
         if (okay) {
+            recordCapture(savePath, capture.size(), source);
             // Don't use QDir::separator() here, as Qt internally always uses
             // '/'
             QString pathNoFile = savePath.left(savePath.lastIndexOf('/'));
